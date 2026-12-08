@@ -15,10 +15,10 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1214);--ink:light-dark(#15191c,#e6eaec);--mute:light-dark(#5d666c,#9aa4aa);--line:light-dark(#e3e7ea,#263036);--panel:light-dark(#f4f6f7,#161c20);--up:light-dark(#d4282e,#ff5c5f);--down:light-dark(#1f5fcf,#6b9bff);--acc:var(--up)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Pretendard Variable",Pretendard,system-ui,-apple-system,"Malgun Gothic",sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Pretendard Variable",Pretendard,system-ui,-apple-system,"Malgun Gothic",sans-serif;overflow-x:clip;word-break:keep-all}
 .band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
 .wrap{max-width:1240px;margin:0 auto}
-h1{font-size:clamp(32px,4vw,44px);line-height:1.05;margin:0 0 6px;text-wrap:balance;letter-spacing:-.02em}
+h1{font-size:clamp(24px,2.4vw,28px);line-height:1.05;margin:0 0 6px;text-wrap:balance;letter-spacing:-.02em}
 .sub{color:var(--mute);margin:0 0 28px}
 .grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
 form{display:grid;gap:16px;background:var(--panel);padding:20px;border-radius:14px}
@@ -42,12 +42,12 @@ input[aria-invalid=true]{border-color:var(--up)}
 .fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .fig text{fill:var(--mute);font-size:12px}
 h2{font-size:22px;margin:0 0 12px}
-.scroll{overflow-x:auto;max-height:520px;overflow-y:auto;border-top:1px solid var(--line)}
+.scroll{overflow-x:auto;border-top:1px solid var(--line)}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
-th{position:sticky;top:0;background:var(--bg);font-size:14px;color:var(--mute);font-weight:600}
+th{font-size:14px;color:var(--mute);font-weight:600}
 th:first-child,td:first-child{text-align:left}
-@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}.out{display:contents}.res{order:-1}.fig{order:1}}
 @media(max-width:600px){table{font-size:13px}}
 </style>
 </head>
@@ -69,7 +69,8 @@ th:first-child,td:first-child{text-align:left}
       </div>
       <p class="err" id="err" role="alert"></p>
     </form>
-    <section aria-live="polite">
+    <section class="out">
+      <div class="res" aria-live="polite">
       <div class="big" id="fv">–</div>
       <div class="kr" id="fvk"></div>
       <div class="stats">
@@ -78,6 +79,7 @@ th:first-child,td:first-child{text-align:left}
         <div><span id="eqL">연 환산</span><b id="eq">–</b></div>
       </div>
       <p class="note" id="note"></p>
+      </div>
       <div class="fig"><svg id="s" role="img" aria-label="일자별 잔액 곡선"></svg></div>
     </section>
   </div>
@@ -123,7 +125,7 @@ function calc(){
   $('fv').textContent=won(end);$('fv').className='big '+cls;
   $('fvk').textContent=kr(end);
   $('gain').textContent=(end-p>=0?'+':'−')+won(Math.abs(end-p));$('gain').className=cls;
-  $('tot').textContent=p?pct(end/p-1):'–';$('tot').className=cls;
+  $('tot').textContent=p?pct(end/p-1):'–';$('tot').className=cls;$('eq').className=Math.pow(1+r,365)>=1?'up':'down';
   if(u==='d'){$('eqL').textContent='연 환산 (365일 복리)';$('eq').textContent=pct(Math.pow(1+r,365)-1)}
   else{$('eqL').textContent='실효 연수익률';$('eq').textContent=pct(Math.pow(1+r,365)-1)}
   $('note').textContent=u==='d'?`하루 ${pc}%씩 ${n.toLocaleString('ko-KR')}일 동안 매일 복리. 세금·수수료는 빼지 않았습니다.`:`연 ${pc}%를 365로 나눈 하루 ${(r*100).toFixed(5)}%를 ${n.toLocaleString('ko-KR')}일 동안 매일 복리. 세금은 빼지 않았습니다.`;
@@ -138,13 +140,13 @@ const s=$('s');
 function draw(){
   if(!cur)return;
   const W=s.clientWidth,H=s.clientHeight,{p,r,n,cls}=cur,narrow=W<520;
-  const L=narrow?8:52,R=12,T=14,B=28,step=Math.max(1,Math.ceil(n/600)),pts=[];
+  const L=narrow?44:52,R=12,T=14,B=28,step=Math.max(1,Math.ceil(n/600)),pts=[];
   for(let k=0;k<n+step;k+=step){const d=Math.min(k,n);pts.push([d,fv(p,r,d)]);if(d===n)break}
   const ys=pts.map(q=>q[1]),lo=Math.min(...ys),hi=Math.max(...ys),span=hi-lo||1;
   const x=d=>L+(W-L-R)*d/n,y=v=>T+(H-T-B)*(1-(v-lo)/span);
   const line=pts.map((q,i)=>(i?'L':'M')+x(q[0]).toFixed(1)+','+y(q[1]).toFixed(1)).join('');
   const col=`var(--${cls})`;let grid='';
-  for(let i=0;i<=3;i++){const v=lo+span*i/3,yy=y(v);grid+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="var(--line)"/>`+(narrow?'':`<text x="${L-8}" y="${yy+4}" text-anchor="end">${short(v)}</text>`)}
+  for(let i=0;i<=3;i++){const v=lo+span*i/3,yy=y(v);grid+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="var(--line)"/>`+`<text x="${L-8}" y="${yy+4}" text-anchor="end">${short(v)}</text>`}
   const [ex,ey]=[x(n),y(fv(p,r,n))];
   s.innerHTML=grid+`<path d="${line}L${x(n)},${H-B}L${L},${H-B}Z" fill="${col}" opacity=".1"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${ex}" cy="${ey}" r="5" fill="${col}"/><text x="${L}" y="${H-8}">0일</text><text x="${W-R}" y="${H-8}" text-anchor="end">${n.toLocaleString('ko-KR')}일</text>`;
 }
