@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>일복리 계산기</title>
+<meta name="claude:search" content="원금, 수익률, 기간을 넣으면 매일 복리로 불어나는 최종 잔액과 수익을 계산하는 일복리 계산기. 하루 수익률 기준과 연이율을 365일로 나눈 기준을 고를 수 있다. 결과 금액을 크게 보여 주고, 잔액 곡선 차트와 일자별 잔액 표를 함께 그린다. 복리 이자 계산기, compound interest calculator와 비슷하다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* VOICE: 차분한 금융 도구, 숫자가 주인공
+   IDEA: 증권 앱 수익 화면 — 오르면 빨강, 내리면 파랑
+   PICTURE: 매일 불어나는 잔액 곡선과 큰 결과 금액
+   COLOUR AND TYPE: 흰 바탕·먹색 글자·빨강 강조 / Pretendard
+   LAYOUT: 왼쪽 입력, 오른쪽 결과+차트, 아래 일자별 표 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1214);--ink:light-dark(#15191c,#e6eaec);--mute:light-dark(#5d666c,#9aa4aa);--line:light-dark(#e3e7ea,#263036);--panel:light-dark(#f4f6f7,#161c20);--up:light-dark(#d4282e,#ff5c5f);--down:light-dark(#1f5fcf,#6b9bff);--acc:var(--up)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Pretendard Variable",Pretendard,system-ui,-apple-system,"Malgun Gothic",sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4vw,44px);line-height:1.05;margin:0 0 6px;text-wrap:balance;letter-spacing:-.02em}
+.sub{color:var(--mute);margin:0 0 28px}
+.grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+form{display:grid;gap:16px;background:var(--panel);padding:20px;border-radius:14px}
+label{display:grid;gap:6px;font-weight:600;font-size:15px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 9.5em;gap:8px}
+input,select,button{font:inherit;font-size:16px;color:inherit}
+input,select{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);width:100%}
+input{text-align:right;font-variant-numeric:tabular-nums}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 45%,transparent);outline-offset:1px}
+input[aria-invalid=true]{border-color:var(--up)}
+.presets{display:flex;flex-wrap:wrap;gap:8px}
+.presets button{min-height:44px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--bg);cursor:pointer;font-size:14px}
+.presets button:hover{border-color:var(--ink)}
+.err{color:var(--up);font-size:14px;min-height:1.4em;margin:0}
+.big{font-size:clamp(36px,6vw,64px);font-weight:700;line-height:1.05;letter-spacing:-.03em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.kr{color:var(--mute);margin:4px 0 18px}
+.stats{display:flex;flex-wrap:wrap;gap:8px 28px;margin-bottom:8px}
+.stats div{display:grid}.stats span{color:var(--mute);font-size:14px}.stats b{font-size:20px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.up{color:var(--up)}.down{color:var(--down)}
+.note{color:var(--mute);font-size:14px;margin:0 0 8px}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{fill:var(--mute);font-size:12px}
+h2{font-size:22px;margin:0 0 12px}
+.scroll{overflow-x:auto;max-height:520px;overflow-y:auto;border-top:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{position:sticky;top:0;background:var(--bg);font-size:14px;color:var(--mute);font-weight:600}
+th:first-child,td:first-child{text-align:left}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}}
+</style>
+</head>
+<body>
+<main class="band"><div class="wrap">
+  <h1>일복리 계산기</h1>
+  <p class="sub">매일 수익을 원금에 더해 다시 굴릴 때 잔액이 어떻게 불어나는지 계산합니다.</p>
+  <div class="grid">
+    <form id="f" novalidate>
+      <label>원금 (원)<input id="p" inputmode="numeric" value="1,000,000" autocomplete="off"></label>
+      <label>수익률 (%)
+        <span class="row"><input id="r" type="number" step="any" value="1"><select id="u" aria-label="수익률 기준"><option value="d">하루 기준</option><option value="y">연이율 ÷ 365</option></select></span>
+      </label>
+      <label>기간 (일)<input id="n" type="number" min="1" max="36500" step="1" value="30"></label>
+      <div class="presets" aria-label="예시 값">
+        <button type="button" data-v="1000000,1,d,30">하루 1% · 30일</button>
+        <button type="button" data-v="1000000,0.5,d,100">하루 0.5% · 100일</button>
+        <button type="button" data-v="10000000,3.5,y,365">연 3.5% · 1년</button>
+      </div>
+      <p class="err" id="err" role="alert"></p>
+    </form>
+    <section aria-live="polite">
+      <div class="big" id="fv">–</div>
+      <div class="kr" id="fvk"></div>
+      <div class="stats">
+        <div><span>수익금</span><b id="gain">–</b></div>
+        <div><span>총 수익률</span><b id="tot">–</b></div>
+        <div><span id="eqL">연 환산</span><b id="eq">–</b></div>
+      </div>
+      <p class="note" id="note"></p>
+      <div class="fig"><svg id="s" role="img" aria-label="일자별 잔액 곡선"></svg></div>
+    </section>
+  </div>
+</div></main>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>일자별 잔액</h2>
+  <div class="scroll"><table><thead><tr><th>일차</th><th>잔액</th><th>그날 수익</th><th>누적 수익률</th></tr></thead><tbody id="tb"></tbody></table></div>
+</div></section>
+<script>
+// calc-start
+const fv=(p,r,k)=>p*Math.pow(1+r,k);
+const rateOf=(pct,unit)=>unit==='y'?pct/100/365:pct/100;
+console.assert(Math.abs(fv(100,0.01,1)-101)<1e-9);
+console.assert(Math.abs(fv(1e6,0.01,30)-1347848.9153)<1e-3);
+console.assert(Math.abs(rateOf(36.5,'y')-0.001)<1e-12);
+// calc-end
+const $=id=>document.getElementById(id);
+const won=v=>Math.round(v).toLocaleString('ko-KR')+' 원';
+const pct=v=>(v>=0?'+':'')+(v*100).toLocaleString('ko-KR',{maximumFractionDigits:2})+'%';
+const kr=v=>{let a=Math.abs(Math.round(v)),s=[];for(const[u,d]of[['경',1e16],['조',1e12],['억',1e8],['만',1e4]]){const q=Math.floor(a/d);if(q){s.push(q.toLocaleString('ko-KR')+u);a-=q*d}if(s.length===2)break}return s.length?'약 '+(v<0?'−':'')+s.join(' ')+' 원':''};
+const short=v=>{const a=Math.abs(v);return a>=1e12?(v/1e12).toFixed(1)+'조':a>=1e8?(v/1e8).toFixed(1)+'억':a>=1e4?Math.round(v/1e4).toLocaleString('ko-KR')+'만':Math.round(v)+''};
+let cur=null;
+
+function read(){
+  const p=Number($('p').value.replace(/[,\s원]/g,'')),pc=Number($('r').value),n=Number($('n').value),u=$('u').value;
+  const bad=[];
+  $('p').setAttribute('aria-invalid',!(p>=0&&isFinite(p)));if(!(p>=0&&isFinite(p)))bad.push('원금은 0 이상 숫자로 넣어 주세요.');
+  const r=rateOf(pc,u);
+  $('r').setAttribute('aria-invalid',!(isFinite(pc)&&r>-1));if(!(isFinite(pc)&&r>-1)&&$('r').value!=='')bad.push('수익률은 하루 −100%보다 커야 합니다.');
+  if($('r').value==='')bad.push('수익률을 넣어 주세요.');
+  const okN=Number.isInteger(n)&&n>=1&&n<=36500;
+  $('n').setAttribute('aria-invalid',!okN);if(!okN)bad.push('기간은 1~36,500일 사이 정수로 넣어 주세요.');
+  return bad.length?{err:bad.join(' ')}:{p,r,n,u,pc};
+}
+
+function calc(){
+  const v=read();$('err').textContent=v.err||'';
+  if(v.err)return;
+  try{localStorage.setItem('dc',JSON.stringify([$('p').value,$('r').value,$('u').value,$('n').value]))}catch(e){}
+  const {p,r,n,u,pc}=v,end=fv(p,r,n);
+  if(!isFinite(end)){$('fv').textContent='계산 범위 초과';$('fvk').textContent='숫자가 너무 커서 표시할 수 없습니다. 기간이나 수익률을 줄여 주세요.';return}
+  const cls=end>=p?'up':'down';
+  $('fv').textContent=won(end);$('fv').className='big '+cls;
+  $('fvk').textContent=kr(end);
+  $('gain').textContent=(end-p>=0?'+':'−')+won(Math.abs(end-p));$('gain').className=cls;
+  $('tot').textContent=p?pct(end/p-1):'–';$('tot').className=cls;
+  if(u==='d'){$('eqL').textContent='연 환산 (365일 복리)';$('eq').textContent=pct(Math.pow(1+r,365)-1)}
+  else{$('eqL').textContent='실효 연수익률';$('eq').textContent=pct(Math.pow(1+r,365)-1)}
+  $('note').textContent=u==='d'?`하루 ${pc}%씩 ${n.toLocaleString('ko-KR')}일 동안 매일 복리. 세금·수수료는 빼지 않았습니다.`:`연 ${pc}%를 365로 나눈 하루 ${(r*100).toFixed(5)}%를 ${n.toLocaleString('ko-KR')}일 동안 매일 복리. 세금은 빼지 않았습니다.`;
+  // shortcut: 100행 넘으면 표는 등간격 표본만 보여 줌, 전체 내보내기가 필요해지면 복사 버튼 추가
+  const step=Math.ceil(n/100),rows=[];
+  for(let k=step;k<n+step;k+=step){const d=Math.min(k,n),b=fv(p,r,d),prev=fv(p,r,d-1);rows.push(`<tr><td>${d.toLocaleString('ko-KR')}일</td><td>${won(b)}</td><td class="${b>=prev?'up':'down'}">${(b-prev>=0?'+':'−')+won(Math.abs(b-prev))}</td><td>${p?pct(b/p-1):'–'}</td></tr>`);if(d===n)break}
+  $('tb').innerHTML=rows.join('');
+  cur={p,r,n,cls};draw();
+}
+
+const s=$('s');
+function draw(){
+  if(!cur)return;
+  const W=s.clientWidth,H=s.clientHeight,{p,r,n,cls}=cur,narrow=W<520;
+  const L=narrow?8:52,R=12,T=14,B=28,step=Math.max(1,Math.ceil(n/600)),pts=[];
+  for(let k=0;k<n+step;k+=step){const d=Math.min(k,n);pts.push([d,fv(p,r,d)]);if(d===n)break}
+  const ys=pts.map(q=>q[1]),lo=Math.min(...ys),hi=Math.max(...ys),span=hi-lo||1;
+  const x=d=>L+(W-L-R)*d/n,y=v=>T+(H-T-B)*(1-(v-lo)/span);
+  const line=pts.map((q,i)=>(i?'L':'M')+x(q[0]).toFixed(1)+','+y(q[1]).toFixed(1)).join('');
+  const col=`var(--${cls})`;let grid='';
+  for(let i=0;i<=3;i++){const v=lo+span*i/3,yy=y(v);grid+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="var(--line)"/>`+(narrow?'':`<text x="${L-8}" y="${yy+4}" text-anchor="end">${short(v)}</text>`)}
+  const [ex,ey]=[x(n),y(fv(p,r,n))];
+  s.innerHTML=grid+`<path d="${line}L${x(n)},${H-B}L${L},${H-B}Z" fill="${col}" opacity=".1"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${ex}" cy="${ey}" r="5" fill="${col}"/><text x="${L}" y="${H-8}">0일</text><text x="${W-R}" y="${H-8}" text-anchor="end">${n.toLocaleString('ko-KR')}일</text>`;
+}
+new ResizeObserver(draw).observe(s);
+
+$('p').addEventListener('blur',()=>{const v=Number($('p').value.replace(/[,\s원]/g,''));if(v>=0&&isFinite(v))$('p').value=v.toLocaleString('ko-KR')});
+$('f').addEventListener('input',calc);$('f').addEventListener('submit',e=>e.preventDefault());
+document.querySelectorAll('.presets button').forEach(b=>b.addEventListener('click',()=>{const[p,r,u,n]=b.dataset.v.split(',');$('p').value=Number(p).toLocaleString('ko-KR');$('r').value=r;$('u').value=u;$('n').value=n;calc()}));
+try{const sv=JSON.parse(localStorage.getItem('dc'));if(Array.isArray(sv)&&sv.length===4)[$('p').value,$('r').value,$('u').value,$('n').value]=sv}catch(e){}
+calc();
+</script>
+</body>
+</html>
