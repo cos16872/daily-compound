@@ -3,22 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>일복리 계산기</title>
-<meta name="claude:search" content="원금, 수익률, 기간을 넣으면 매일 복리로 불어나는 최종 잔액과 수익을 계산하는 일복리 계산기. 하루 수익률 기준과 연이율을 365일로 나눈 기준을 고를 수 있다. 결과 금액을 크게 보여 주고, 잔액 곡선 차트와 일자별 잔액 표를 함께 그린다. 복리 이자 계산기, compound interest calculator와 비슷하다.">
+<title>일복리 · 예적금 계산기</title>
+<meta name="claude:search" content="두 탭짜리 이자 계산기. 일복리 탭은 원금, 수익률, 기간을 넣으면 매일 복리로 불어나는 최종 잔액과 수익을 계산하고, 하루 수익률 기준과 연이율을 365일로 나눈 기준을 고를 수 있다. 예적금 탭은 처음 넣는 돈(예금)과 월 납입액(적금), 연이율, 개월 수, 단리·월복리, 일반과세 15.4%·세금우대 9.5%·비과세를 골라 세전 이자, 세금, 세후 만기 수령액을 계산한다. 잔액 곡선 차트와 일자별·월별 잔액 표를 함께 그린다. 예금 이자 계산기, 적금 이자 계산기, compound interest calculator와 비슷하다.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 /* VOICE: 차분한 금융 도구, 숫자가 주인공
    IDEA: 증권 앱 수익 화면 — 오르면 빨강, 내리면 파랑
    PICTURE: 매일 불어나는 잔액 곡선과 큰 결과 금액
    COLOUR AND TYPE: 흰 바탕·먹색 글자·빨강 강조 / Pretendard
-   LAYOUT: 왼쪽 입력, 오른쪽 결과+차트, 아래 일자별 표 */
+   LAYOUT: 탭 아래 왼쪽 입력, 오른쪽 결과+차트, 아래 기간별 표 */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1214);--ink:light-dark(#15191c,#e6eaec);--mute:light-dark(#5d666c,#9aa4aa);--line:light-dark(#e3e7ea,#263036);--panel:light-dark(#f4f6f7,#161c20);--up:light-dark(#d4282e,#ff5c5f);--down:light-dark(#1f5fcf,#6b9bff);--acc:var(--up)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Pretendard Variable",Pretendard,system-ui,-apple-system,"Malgun Gothic",sans-serif;overflow-x:clip;word-break:keep-all}
 .band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
 .wrap{max-width:1240px;margin:0 auto}
-h1{font-size:clamp(24px,2.4vw,28px);line-height:1.05;margin:0 0 6px;text-wrap:balance;letter-spacing:-.02em}
+h1{font-size:clamp(24px,2.4vw,28px);line-height:1.05;margin:0 0 16px;text-wrap:balance;letter-spacing:-.02em}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:20px}
+.tabs button{min-height:44px;padding:8px 16px;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;background:none;font-weight:600;color:var(--mute);cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--ink)}
 .sub{color:var(--mute);margin:0 0 28px}
 .grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
 form{display:grid;gap:16px;background:var(--panel);padding:20px;border-radius:14px}
@@ -29,6 +32,7 @@ input,select{min-height:44px;padding:8px 12px;border:1px solid var(--line);borde
 input{text-align:right;font-variant-numeric:tabular-nums}
 input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 45%,transparent);outline-offset:1px}
 input[aria-invalid=true]{border-color:var(--up)}
+.hint{color:var(--mute);font-size:13px;font-weight:400}
 .presets{display:flex;flex-wrap:wrap;gap:8px}
 .presets button{min-height:44px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--bg);cursor:pointer;font-size:14px}
 .presets button:hover{border-color:var(--ink)}
@@ -41,7 +45,7 @@ input[aria-invalid=true]{border-color:var(--up)}
 .note{color:var(--mute);font-size:14px;margin:0 0 8px}
 .fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .fig text{fill:var(--mute);font-size:12px}
-h2{font-size:22px;margin:0 0 12px}
+h2{font-size:22px;margin:clamp(28px,4vw,64px) 0 12px}
 .scroll{overflow-x:auto;border-top:1px solid var(--line)}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
@@ -53,11 +57,17 @@ th:first-child,td:first-child{text-align:left}
 </head>
 <body>
 <main class="band"><div class="wrap">
-  <h1>일복리 계산기</h1>
+  <h1>일복리 · 예적금 계산기</h1>
+  <div class="tabs" role="tablist" aria-label="계산기 종류">
+    <button type="button" role="tab" id="td" aria-controls="pd" aria-selected="true">일복리</button>
+    <button type="button" role="tab" id="ts" aria-controls="ps" aria-selected="false" tabindex="-1">예적금</button>
+  </div>
+
+  <div id="pd" role="tabpanel" aria-labelledby="td">
   <p class="sub">매일 수익을 원금에 더해 다시 굴릴 때 잔액이 어떻게 불어나는지 계산합니다.</p>
   <div class="grid">
     <form id="f" novalidate>
-      <label>원금 (원)<input id="p" inputmode="numeric" value="1,000,000" autocomplete="off"></label>
+      <label>원금 (원)<input id="p" class="money" inputmode="numeric" value="1,000,000" autocomplete="off"></label>
       <label>수익률 (%)
         <span class="row"><input id="r" type="number" step="any" value="1"><select id="u" aria-label="수익률 기준"><option value="d">하루 기준</option><option value="y">연이율 ÷ 365</option></select></span>
       </label>
@@ -65,7 +75,7 @@ th:first-child,td:first-child{text-align:left}
       <div class="presets" aria-label="예시 값">
         <button type="button" data-v="1000000,1,d,30">하루 1% · 30일</button>
         <button type="button" data-v="1000000,0.5,d,100">하루 0.5% · 100일</button>
-        <button type="button" data-v="10000000,3.5,y,365">연 3.5% · 1년</button>
+        <button type="button" data-v="1000000,0.1,d,365">하루 0.1% · 1년</button>
       </div>
       <p class="err" id="err" role="alert"></p>
     </form>
@@ -83,28 +93,77 @@ th:first-child,td:first-child{text-align:left}
       <div class="fig"><svg id="s" role="img" aria-label="일자별 잔액 곡선"></svg></div>
     </section>
   </div>
-</div></main>
-<section class="band" style="padding-top:0"><div class="wrap">
   <h2>일자별 잔액</h2>
   <div class="scroll"><table><thead><tr><th>일차</th><th>잔액</th><th>그날 수익</th><th>누적 수익률</th></tr></thead><tbody id="tb"></tbody></table></div>
-</div></section>
+  </div>
+
+  <div id="ps" role="tabpanel" aria-labelledby="ts" hidden>
+  <p class="sub">예금은 처음 넣는 돈만, 적금은 월 납입액만 넣으세요. 둘 다 넣으면 함께 계산합니다.</p>
+  <div class="grid">
+    <form id="sf" novalidate>
+      <label>처음 넣는 돈 (원) <span class="hint">예금</span><input id="sp" class="money" inputmode="numeric" value="0" autocomplete="off"></label>
+      <label>월 납입액 (원) <span class="hint">적금, 매달 초 납입</span><input id="sa" class="money" inputmode="numeric" value="1,000,000" autocomplete="off"></label>
+      <label>연이율 (%)<input id="sr" type="number" min="0" step="any" value="5"></label>
+      <label>기간 (개월)<input id="sm" type="number" min="1" max="600" step="1" value="12"></label>
+      <label>이자 방식<select id="sk"><option value="s">단리</option><option value="c">월복리</option></select></label>
+      <label>세금<select id="st"><option value="0.154">일반과세 15.4%</option><option value="0.095">세금우대 9.5%</option><option value="0">비과세</option></select></label>
+      <div class="presets" aria-label="예시 값">
+        <button type="button" data-v="10000000,0,3.5,12,s,0.154">예금 1,000만 · 연 3.5% · 1년</button>
+        <button type="button" data-v="0,1000000,5,12,s,0.154">적금 월 100만 · 연 5% · 1년</button>
+        <button type="button" data-v="0,500000,4,36,c,0.154">적금 월 50만 · 월복리 4% · 3년</button>
+      </div>
+      <p class="err" id="serr" role="alert"></p>
+    </form>
+    <section class="out">
+      <div class="res" aria-live="polite">
+      <div class="big up" id="sfv">–</div>
+      <div class="kr" id="sfvk"></div>
+      <div class="stats">
+        <div><span>원금 합계</span><b id="sprin">–</b></div>
+        <div><span>세전 이자</span><b id="sint">–</b></div>
+        <div><span id="staxL">세금</span><b id="stax">–</b></div>
+        <div><span>세후 이자</span><b id="snet" class="up">–</b></div>
+        <div><span>원금 대비 세후 수익률</span><b id="seff" class="up">–</b></div>
+      </div>
+      <p class="note" id="snote"></p>
+      </div>
+      <div class="fig"><svg id="ss" role="img" aria-label="월별 잔액 곡선"></svg></div>
+    </section>
+  </div>
+  <h2>월별 잔액 (세전)</h2>
+  <div class="scroll"><table><thead><tr><th>개월</th><th>넣은 원금</th><th>쌓인 이자</th><th>잔액</th></tr></thead><tbody id="stb"></tbody></table></div>
+  </div>
+</div></main>
 <script>
 // calc-start
 const fv=(p,r,k)=>p*Math.pow(1+r,k);
 const rateOf=(pct,unit)=>unit==='y'?pct/100/365:pct/100;
+// 예금 P + 매달 초 A씩 m개월, 연이율 R. 단리는 회차마다 남은 개월 수만큼, 월복리는 매달 이자를 원금에 더함
+const sav=(P,A,R,m,comp)=>{const i=R/12,g=comp?(i?(1+i)*((1+i)**m-1)/i-m:0):i*m*(m+1)/2;return{principal:P+A*m,interest:(comp?P*((1+i)**m-1):P*i*m)+A*g}};
+// shortcut: 세금을 세율 하나로 곱하고 10원 미만 절사, 은행은 소득세·지방세를 따로 절사해 10원쯤 다를 수 있음
+const taxOf=(x,t)=>Math.floor(Math.floor(x)*t/10)*10;
 console.assert(Math.abs(fv(100,0.01,1)-101)<1e-9);
 console.assert(Math.abs(fv(1e6,0.01,30)-1347848.9153)<1e-3);
 console.assert(Math.abs(rateOf(36.5,'y')-0.001)<1e-12);
+console.assert(Math.abs(sav(0,1e6,0.05,12,false).interest-325000)<1e-6);
+console.assert(Math.abs(sav(1e7,0,0.035,12,false).interest-350000)<1e-6);
+console.assert(Math.abs(sav(0,1e6,0.05,12,true).interest-330017.389)<1e-2);
+console.assert(Math.abs(sav(1e7,0,0.035,12,true).interest-355669.529)<1e-2);
+console.assert(sav(5,7,0,10,true).interest===0&&sav(5,7,0,10,false).principal===75);
+console.assert(taxOf(350000,0.154)===53900&&taxOf(325000,0.154)===50050&&taxOf(1234,0)===0);
 // calc-end
 const $=id=>document.getElementById(id);
+const num=id=>Number($(id).value.replace(/[,\s원]/g,''));
 const won=v=>Math.round(v).toLocaleString('ko-KR')+' 원';
 const pct=v=>(v>=0?'+':'')+(v*100).toLocaleString('ko-KR',{maximumFractionDigits:2})+'%';
 const kr=v=>{let a=Math.abs(Math.round(v)),s=[];for(const[u,d]of[['경',1e16],['조',1e12],['억',1e8],['만',1e4]]){const q=Math.floor(a/d);if(q){s.push(q.toLocaleString('ko-KR')+u);a-=q*d}if(s.length===2)break}return s.length?'약 '+(v<0?'−':'')+s.join(' ')+' 원':''};
 const short=v=>{const a=Math.abs(v);return a>=1e12?(v/1e12).toFixed(1)+'조':a>=1e8?(v/1e8).toFixed(1)+'억':a>=1e4?Math.round(v/1e4).toLocaleString('ko-KR')+'만':Math.round(v)+''};
-let cur=null;
+const store=(k,ids)=>{try{localStorage.setItem(k,JSON.stringify(ids.map(i=>$(i).value)))}catch(e){}};
+const restore=(k,ids)=>{try{const sv=JSON.parse(localStorage.getItem(k));if(Array.isArray(sv)&&sv.length===ids.length)ids.forEach((i,j)=>$(i).value=sv[j])}catch(e){}};
+const D=['p','r','u','n'],S=['sp','sa','sr','sm','sk','st'];
 
 function read(){
-  const p=Number($('p').value.replace(/[,\s원]/g,'')),pc=Number($('r').value),n=Number($('n').value),u=$('u').value;
+  const p=num('p'),pc=Number($('r').value),n=Number($('n').value),u=$('u').value;
   const bad=[];
   $('p').setAttribute('aria-invalid',!(p>=0&&isFinite(p)));if(!(p>=0&&isFinite(p)))bad.push('원금은 0 이상 숫자로 넣어 주세요.');
   const r=rateOf(pc,u);
@@ -118,7 +177,7 @@ function read(){
 function calc(){
   const v=read();$('err').textContent=v.err||'';
   if(v.err)return;
-  try{localStorage.setItem('dc',JSON.stringify([$('p').value,$('r').value,$('u').value,$('n').value]))}catch(e){}
+  store('dc',D);
   const {p,r,n,u,pc}=v,end=fv(p,r,n);
   if(!isFinite(end)){$('fv').textContent='계산 범위 초과';$('fvk').textContent='숫자가 너무 커서 표시할 수 없습니다. 기간이나 수익률을 줄여 주세요.';return}
   const cls=end>=p?'up':'down';
@@ -133,30 +192,66 @@ function calc(){
   const step=Math.ceil(n/100),rows=[];
   for(let k=step;k<n+step;k+=step){const d=Math.min(k,n),b=fv(p,r,d),prev=fv(p,r,d-1);rows.push(`<tr><td>${d.toLocaleString('ko-KR')}일</td><td>${won(b)}</td><td class="${b>=prev?'up':'down'}">${(b-prev>=0?'+':'−')+won(Math.abs(b-prev))}</td><td>${p?pct(b/p-1):'–'}</td></tr>`);if(d===n)break}
   $('tb').innerHTML=rows.join('');
-  cur={p,r,n,cls};draw();
+  const cs=Math.max(1,Math.ceil(n/600)),pts=[];
+  for(let k=0;k<n+cs;k+=cs){const d=Math.min(k,n);pts.push([d,fv(p,r,d)]);if(d===n)break}
+  $('s').cur={pts,cls,unit:'일'};draw($('s'));
 }
 
-const s=$('s');
-function draw(){
-  if(!cur)return;
-  const W=s.clientWidth,H=s.clientHeight,{p,r,n,cls}=cur,narrow=W<520;
-  const L=narrow?44:52,R=12,T=14,B=28,step=Math.max(1,Math.ceil(n/600)),pts=[];
-  for(let k=0;k<n+step;k+=step){const d=Math.min(k,n);pts.push([d,fv(p,r,d)]);if(d===n)break}
+function scalc(){
+  const P=num('sp'),A=num('sa'),pc=Number($('sr').value),m=Number($('sm').value),comp=$('sk').value==='c',t=Number($('st').value);
+  const okP=P>=0&&isFinite(P),okA=A>=0&&isFinite(A),okR=$('sr').value!==''&&pc>=0&&pc<=100,okM=Number.isInteger(m)&&m>=1&&m<=600,bad=[];
+  $('sp').setAttribute('aria-invalid',!okP);$('sa').setAttribute('aria-invalid',!okA);$('sr').setAttribute('aria-invalid',!okR);$('sm').setAttribute('aria-invalid',!okM);
+  if(!okP)bad.push('처음 넣는 돈은 0 이상 숫자로 넣어 주세요.');
+  if(!okA)bad.push('월 납입액은 0 이상 숫자로 넣어 주세요.');
+  if(okP&&okA&&P+A===0)bad.push('처음 넣는 돈이나 월 납입액 중 하나는 넣어 주세요.');
+  if(!okR)bad.push('연이율은 0~100% 사이로 넣어 주세요.');
+  if(!okM)bad.push('기간은 1~600개월 사이 정수로 넣어 주세요.');
+  $('serr').textContent=bad.join(' ');
+  if(bad.length)return;
+  store('sv',S);
+  const R=pc/100,{principal,interest}=sav(P,A,R,m,comp),tax=taxOf(interest,t),net=Math.floor(interest)-tax,end=principal+net;
+  $('sfv').textContent=won(end);$('sfvk').textContent='세후 만기 수령액 · '+kr(end);
+  $('sprin').textContent=won(principal);$('sint').textContent='+'+won(interest);
+  $('staxL').textContent=`세금 (${$('st').selectedOptions[0].text})`;$('stax').textContent=tax?'−'+won(tax):'0 원';
+  $('snet').textContent='+'+won(net);$('seff').textContent=pct(net/principal);
+  const kind=P&&A?'예금과 적금':A?'적금':'예금',how=comp?'매달 이자를 원금에 더하는 월복리':'단리';
+  $('snote').textContent=`${kind}, 연 ${pc}% ${how}, ${m.toLocaleString('ko-KR')}개월.`+(A?` 월 납입액은 첫 회만 ${m}개월 이자를 받고 마지막 회는 1개월만 받아서, 받는 이자가 연이율보다 훨씬 작습니다.`:'')+' 은행 안내 금액과 몇십 원 다를 수 있고, 중도해지 이율은 반영하지 않았습니다.';
+  const rows=[],pts=[[0,P]];
+  for(let k=1;k<=m;k++){const b=sav(P,A,R,k,comp);pts.push([k,b.principal+b.interest]);rows.push(`<tr><td>${k}개월</td><td>${won(b.principal)}</td><td class="up">+${won(b.interest)}</td><td>${won(b.principal+b.interest)}</td></tr>`)}
+  $('stb').innerHTML=rows.join('');
+  $('ss').cur={pts,cls:'up',unit:'개월'};draw($('ss'));
+}
+
+function draw(s){
+  if(!s.cur||!s.clientWidth)return;
+  const W=s.clientWidth,H=s.clientHeight,{pts,cls,unit}=s.cur,n=pts.at(-1)[0],narrow=W<520;
+  const L=narrow?44:52,R=12,T=14,B=28;
   const ys=pts.map(q=>q[1]),lo=Math.min(...ys),hi=Math.max(...ys),span=hi-lo||1;
   const x=d=>L+(W-L-R)*d/n,y=v=>T+(H-T-B)*(1-(v-lo)/span);
   const line=pts.map((q,i)=>(i?'L':'M')+x(q[0]).toFixed(1)+','+y(q[1]).toFixed(1)).join('');
   const col=`var(--${cls})`;let grid='';
   for(let i=0;i<=3;i++){const v=lo+span*i/3,yy=y(v);grid+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="var(--line)"/>`+`<text x="${L-8}" y="${yy+4}" text-anchor="end">${short(v)}</text>`}
-  const [ex,ey]=[x(n),y(fv(p,r,n))];
-  s.innerHTML=grid+`<path d="${line}L${x(n)},${H-B}L${L},${H-B}Z" fill="${col}" opacity=".1"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${ex}" cy="${ey}" r="5" fill="${col}"/><text x="${L}" y="${H-8}">0일</text><text x="${W-R}" y="${H-8}" text-anchor="end">${n.toLocaleString('ko-KR')}일</text>`;
+  const [ex,ey]=[x(n),y(pts.at(-1)[1])];
+  s.innerHTML=grid+`<path d="${line}L${x(n)},${H-B}L${L},${H-B}Z" fill="${col}" opacity=".1"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${ex}" cy="${ey}" r="5" fill="${col}"/><text x="${L}" y="${H-8}">0${unit}</text><text x="${W-R}" y="${H-8}" text-anchor="end">${n.toLocaleString('ko-KR')}${unit}</text>`;
 }
-new ResizeObserver(draw).observe(s);
+const ro=new ResizeObserver(es=>es.forEach(e=>draw(e.target)));ro.observe($('s'));ro.observe($('ss'));
 
-$('p').addEventListener('blur',()=>{const v=Number($('p').value.replace(/[,\s원]/g,''));if(v>=0&&isFinite(v))$('p').value=v.toLocaleString('ko-KR')});
-$('f').addEventListener('input',calc);$('f').addEventListener('submit',e=>e.preventDefault());
-document.querySelectorAll('.presets button').forEach(b=>b.addEventListener('click',()=>{const[p,r,u,n]=b.dataset.v.split(',');$('p').value=Number(p).toLocaleString('ko-KR');$('r').value=r;$('u').value=u;$('n').value=n;calc()}));
-try{const sv=JSON.parse(localStorage.getItem('dc'));if(Array.isArray(sv)&&sv.length===4)[$('p').value,$('r').value,$('u').value,$('n').value]=sv}catch(e){}
-calc();
+const tabs=[$('td'),$('ts')];
+function pick(t,focus){
+  tabs.forEach(b=>{const on=b===t;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;$(b.getAttribute('aria-controls')).hidden=!on});
+  if(focus)t.focus();
+  try{localStorage.setItem('tab',t.id)}catch(e){}
+}
+tabs.forEach((b,i)=>{b.addEventListener('click',()=>pick(b));b.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();pick(tabs[1-i],true)}})});
+
+document.querySelectorAll('.money').forEach(el=>el.addEventListener('blur',()=>{const v=num(el.id);if(v>=0&&isFinite(v))el.value=v.toLocaleString('ko-KR')}));
+$('f').addEventListener('input',calc);$('sf').addEventListener('input',scalc);
+$('f').addEventListener('submit',e=>e.preventDefault());$('sf').addEventListener('submit',e=>e.preventDefault());
+document.querySelectorAll('#f .presets button').forEach(b=>b.addEventListener('click',()=>{const[p,r,u,n]=b.dataset.v.split(',');$('p').value=Number(p).toLocaleString('ko-KR');$('r').value=r;$('u').value=u;$('n').value=n;calc()}));
+document.querySelectorAll('#sf .presets button').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.v.split(',');S.forEach((id,j)=>$(id).value=j<2?Number(v[j]).toLocaleString('ko-KR'):v[j]);scalc()}));
+restore('dc',D);restore('sv',S);
+try{const t=$(localStorage.getItem('tab'));if(tabs.includes(t))pick(t)}catch(e){}
+calc();scalc();
 </script>
 </body>
 </html>
