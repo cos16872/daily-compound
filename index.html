@@ -33,9 +33,7 @@ input{text-align:right;font-variant-numeric:tabular-nums}
 input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 45%,transparent);outline-offset:1px}
 input[aria-invalid=true]{border-color:var(--up)}
 .hint{color:var(--mute);font-size:13px;font-weight:400}
-.presets{display:flex;flex-wrap:wrap;gap:8px}
-.presets button{min-height:44px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--bg);cursor:pointer;font-size:14px}
-.presets button:hover{border-color:var(--ink)}
+.tx{display:flex;gap:8px}.tx input{flex:0 0 7em}
 .err{color:var(--up);font-size:14px;min-height:1.4em;margin:0}
 .big{font-size:clamp(36px,6vw,64px);font-weight:700;line-height:1.05;letter-spacing:-.03em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .kr{color:var(--mute);margin:4px 0 18px}
@@ -72,11 +70,7 @@ th:first-child,td:first-child{text-align:left}
         <span class="row"><input id="r" type="number" step="any" value="1"><select id="u" aria-label="수익률 기준"><option value="d">하루 기준</option><option value="y">연이율 ÷ 365</option></select></span>
       </label>
       <label>기간 (일)<input id="n" type="number" min="1" max="36500" step="1" value="30"></label>
-      <div class="presets" aria-label="예시 값">
-        <button type="button" data-v="1000000,1,d,30">하루 1% · 30일</button>
-        <button type="button" data-v="1000000,0.5,d,100">하루 0.5% · 100일</button>
-        <button type="button" data-v="1000000,0.1,d,365">하루 0.1% · 1년</button>
-      </div>
+      <label>세금<span class="tx"><select id="dt"><option value="0.154">일반과세 15.4%</option><option value="0.095">세금우대 9.5%</option><option value="0">비과세</option><option value="x">직접 입력</option></select><input id="dtx" type="number" min="0" max="100" step="any" placeholder="%" aria-label="세율 직접 입력 (%)" hidden></span></label>
       <p class="err" id="err" role="alert"></p>
     </form>
     <section class="out">
@@ -84,8 +78,9 @@ th:first-child,td:first-child{text-align:left}
       <div class="big" id="fv">–</div>
       <div class="kr" id="fvk"></div>
       <div class="stats">
-        <div><span>수익금</span><b id="gain">–</b></div>
-        <div><span>총 수익률</span><b id="tot">–</b></div>
+        <div><span>세전 수익금</span><b id="gain">–</b></div>
+        <div><span id="dtaxL">세금</span><b id="dtax">–</b></div>
+        <div><span>세후 총 수익률</span><b id="tot">–</b></div>
         <div><span id="eqL">연 환산</span><b id="eq">–</b></div>
       </div>
       <p class="note" id="note"></p>
@@ -93,7 +88,7 @@ th:first-child,td:first-child{text-align:left}
       <div class="fig"><svg id="s" role="img" aria-label="일자별 잔액 곡선"></svg></div>
     </section>
   </div>
-  <h2>일자별 잔액</h2>
+  <h2>일자별 잔액 (세전)</h2>
   <div class="scroll"><table><thead><tr><th>일차</th><th>잔액</th><th>그날 수익</th><th>누적 수익률</th></tr></thead><tbody id="tb"></tbody></table></div>
   </div>
 
@@ -106,12 +101,7 @@ th:first-child,td:first-child{text-align:left}
       <label>연이율 (%)<input id="sr" type="number" min="0" step="any" value="5"></label>
       <label>기간 (개월)<input id="sm" type="number" min="1" max="600" step="1" value="12"></label>
       <label>이자 방식<select id="sk"><option value="s">단리</option><option value="c">월복리</option></select></label>
-      <label>세금<select id="st"><option value="0.154">일반과세 15.4%</option><option value="0.095">세금우대 9.5%</option><option value="0">비과세</option></select></label>
-      <div class="presets" aria-label="예시 값">
-        <button type="button" data-v="10000000,0,3.5,12,s,0.154">예금 1,000만 · 연 3.5% · 1년</button>
-        <button type="button" data-v="0,1000000,5,12,s,0.154">적금 월 100만 · 연 5% · 1년</button>
-        <button type="button" data-v="0,500000,4,36,c,0.154">적금 월 50만 · 월복리 4% · 3년</button>
-      </div>
+      <label>세금<span class="tx"><select id="st"><option value="0.154">일반과세 15.4%</option><option value="0.095">세금우대 9.5%</option><option value="0">비과세</option><option value="x">직접 입력</option></select><input id="stx" type="number" min="0" max="100" step="any" placeholder="%" aria-label="세율 직접 입력 (%)" hidden></span></label>
       <p class="err" id="serr" role="alert"></p>
     </form>
     <section class="out">
@@ -159,8 +149,11 @@ const pct=v=>(v>=0?'+':'')+(v*100).toLocaleString('ko-KR',{maximumFractionDigits
 const kr=v=>{let a=Math.abs(Math.round(v)),s=[];for(const[u,d]of[['경',1e16],['조',1e12],['억',1e8],['만',1e4]]){const q=Math.floor(a/d);if(q){s.push(q.toLocaleString('ko-KR')+u);a-=q*d}if(s.length===2)break}return s.length?'약 '+(v<0?'−':'')+s.join(' ')+' 원':''};
 const short=v=>{const a=Math.abs(v);return a>=1e12?(v/1e12).toFixed(1)+'조':a>=1e8?(v/1e8).toFixed(1)+'억':a>=1e4?Math.round(v/1e4).toLocaleString('ko-KR')+'만':Math.round(v)+''};
 const store=(k,ids)=>{try{localStorage.setItem(k,JSON.stringify(ids.map(i=>$(i).value)))}catch(e){}};
-const restore=(k,ids)=>{try{const sv=JSON.parse(localStorage.getItem(k));if(Array.isArray(sv)&&sv.length===ids.length)ids.forEach((i,j)=>$(i).value=sv[j])}catch(e){}};
-const D=['p','r','u','n'],S=['sp','sa','sr','sm','sk','st'];
+// 저장 칸이 예전보다 적어도 있는 만큼만 되살림, 없는 선택지 값이면 첫 선택지로
+const restore=(k,ids)=>{try{const sv=JSON.parse(localStorage.getItem(k));if(Array.isArray(sv))ids.forEach((i,j)=>{if(typeof sv[j]!=='string')return;$(i).value=sv[j];if($(i).selectedIndex===-1)$(i).selectedIndex=0})}catch(e){}};
+const D=['p','r','u','n','dt','dtx'],S=['sp','sa','sr','sm','sk','st','stx'];
+const taxRate=(s,x)=>{const c=$(s).value==='x';$(x).hidden=!c;const t=c?($(x).value===''?NaN:Number($(x).value)/100):Number($(s).value),ok=t>=0&&t<=1;$(x).setAttribute('aria-invalid',!ok);return ok?t:NaN};
+const taxName=(s,x)=>$(s).value==='x'?`직접 입력 ${$(x).value}%`:$(s).selectedOptions[0].text;
 
 function read(){
   const p=num('p'),pc=Number($('r').value),n=Number($('n').value),u=$('u').value;
@@ -171,23 +164,26 @@ function read(){
   if($('r').value==='')bad.push('수익률을 넣어 주세요.');
   const okN=Number.isInteger(n)&&n>=1&&n<=36500;
   $('n').setAttribute('aria-invalid',!okN);if(!okN)bad.push('기간은 1~36,500일 사이 정수로 넣어 주세요.');
-  return bad.length?{err:bad.join(' ')}:{p,r,n,u,pc};
+  const t=taxRate('dt','dtx');if(isNaN(t))bad.push('세율은 0~100% 사이로 넣어 주세요.');
+  return bad.length?{err:bad.join(' ')}:{p,r,n,u,pc,t};
 }
 
 function calc(){
   const v=read();$('err').textContent=v.err||'';
   if(v.err)return;
   store('dc',D);
-  const {p,r,n,u,pc}=v,end=fv(p,r,n);
+  const {p,r,n,u,pc,t}=v,end=fv(p,r,n);
   if(!isFinite(end)){$('fv').textContent='계산 범위 초과';$('fvk').textContent='숫자가 너무 커서 표시할 수 없습니다. 기간이나 수익률을 줄여 주세요.';return}
-  const cls=end>=p?'up':'down';
-  $('fv').textContent=won(end);$('fv').className='big '+cls;
-  $('fvk').textContent=kr(end);
+  // 세금은 끝에 수익 전체에 한 번, 손실이면 없음
+  const tax=end>p?taxOf(end-p,t):0,net=end-tax,cls=end>=p?'up':'down';
+  $('fv').textContent=won(net);$('fv').className='big '+cls;
+  $('fvk').textContent='세후 잔액 · '+kr(net);
+  $('dtaxL').textContent=`세금 (${taxName('dt','dtx')})`;$('dtax').textContent=tax?'−'+won(tax):'0 원';
   $('gain').textContent=(end-p>=0?'+':'−')+won(Math.abs(end-p));$('gain').className=cls;
-  $('tot').textContent=p?pct(end/p-1):'–';$('tot').className=cls;$('eq').className=Math.pow(1+r,365)>=1?'up':'down';
+  $('tot').textContent=p?pct(net/p-1):'–';$('tot').className=cls;$('eq').className=Math.pow(1+r,365)>=1?'up':'down';
   if(u==='d'){$('eqL').textContent='연 환산 (365일 복리)';$('eq').textContent=pct(Math.pow(1+r,365)-1)}
   else{$('eqL').textContent='실효 연수익률';$('eq').textContent=pct(Math.pow(1+r,365)-1)}
-  $('note').textContent=u==='d'?`하루 ${pc}%씩 ${n.toLocaleString('ko-KR')}일 동안 매일 복리. 세금·수수료는 빼지 않았습니다.`:`연 ${pc}%를 365로 나눈 하루 ${(r*100).toFixed(5)}%를 ${n.toLocaleString('ko-KR')}일 동안 매일 복리. 세금은 빼지 않았습니다.`;
+  $('note').textContent=u==='d'?`하루 ${pc}%씩 ${n.toLocaleString('ko-KR')}일 동안 매일 복리. 세금은 끝에 수익 전체에 한 번 매겼고, 수수료는 빼지 않았습니다.`:`연 ${pc}%를 365로 나눈 하루 ${(r*100).toFixed(5)}%를 ${n.toLocaleString('ko-KR')}일 동안 매일 복리. 세금은 끝에 수익 전체에 한 번 매겼습니다. 이자를 받을 때마다 세금을 떼는 통장은 이보다 조금 적습니다.`;
   // shortcut: 100행 넘으면 표는 등간격 표본만 보여 줌, 전체 내보내기가 필요해지면 복사 버튼 추가
   const step=Math.ceil(n/100),rows=[];
   for(let k=step;k<n+step;k+=step){const d=Math.min(k,n),b=fv(p,r,d),prev=fv(p,r,d-1);rows.push(`<tr><td>${d.toLocaleString('ko-KR')}일</td><td>${won(b)}</td><td class="${b>=prev?'up':'down'}">${(b-prev>=0?'+':'−')+won(Math.abs(b-prev))}</td><td>${p?pct(b/p-1):'–'}</td></tr>`);if(d===n)break}
@@ -198,7 +194,7 @@ function calc(){
 }
 
 function scalc(){
-  const P=num('sp'),A=num('sa'),pc=Number($('sr').value),m=Number($('sm').value),comp=$('sk').value==='c',t=Number($('st').value);
+  const P=num('sp'),A=num('sa'),pc=Number($('sr').value),m=Number($('sm').value),comp=$('sk').value==='c',t=taxRate('st','stx');
   const okP=P>=0&&isFinite(P),okA=A>=0&&isFinite(A),okR=$('sr').value!==''&&pc>=0&&pc<=100,okM=Number.isInteger(m)&&m>=1&&m<=600,bad=[];
   $('sp').setAttribute('aria-invalid',!okP);$('sa').setAttribute('aria-invalid',!okA);$('sr').setAttribute('aria-invalid',!okR);$('sm').setAttribute('aria-invalid',!okM);
   if(!okP)bad.push('처음 넣는 돈은 0 이상 숫자로 넣어 주세요.');
@@ -206,13 +202,14 @@ function scalc(){
   if(okP&&okA&&P+A===0)bad.push('처음 넣는 돈이나 월 납입액 중 하나는 넣어 주세요.');
   if(!okR)bad.push('연이율은 0~100% 사이로 넣어 주세요.');
   if(!okM)bad.push('기간은 1~600개월 사이 정수로 넣어 주세요.');
+  if(isNaN(t))bad.push('세율은 0~100% 사이로 넣어 주세요.');
   $('serr').textContent=bad.join(' ');
   if(bad.length)return;
   store('sv',S);
   const R=pc/100,{principal,interest}=sav(P,A,R,m,comp),tax=taxOf(interest,t),net=Math.floor(interest)-tax,end=principal+net;
   $('sfv').textContent=won(end);$('sfvk').textContent='세후 만기 수령액 · '+kr(end);
   $('sprin').textContent=won(principal);$('sint').textContent='+'+won(interest);
-  $('staxL').textContent=`세금 (${$('st').selectedOptions[0].text})`;$('stax').textContent=tax?'−'+won(tax):'0 원';
+  $('staxL').textContent=`세금 (${taxName('st','stx')})`;$('stax').textContent=tax?'−'+won(tax):'0 원';
   $('snet').textContent='+'+won(net);$('seff').textContent=pct(net/principal);
   const kind=P&&A?'예금과 적금':A?'적금':'예금',how=comp?'매달 이자를 원금에 더하는 월복리':'단리';
   $('snote').textContent=`${kind}, 연 ${pc}% ${how}, ${m.toLocaleString('ko-KR')}개월.`+(A?` 월 납입액은 첫 회만 ${m}개월 이자를 받고 마지막 회는 1개월만 받아서, 받는 이자가 연이율보다 훨씬 작습니다.`:'')+' 은행 안내 금액과 몇십 원 다를 수 있고, 중도해지 이율은 반영하지 않았습니다.';
@@ -247,8 +244,6 @@ tabs.forEach((b,i)=>{b.addEventListener('click',()=>pick(b));b.addEventListener(
 document.querySelectorAll('.money').forEach(el=>el.addEventListener('blur',()=>{const v=num(el.id);if(v>=0&&isFinite(v))el.value=v.toLocaleString('ko-KR')}));
 $('f').addEventListener('input',calc);$('sf').addEventListener('input',scalc);
 $('f').addEventListener('submit',e=>e.preventDefault());$('sf').addEventListener('submit',e=>e.preventDefault());
-document.querySelectorAll('#f .presets button').forEach(b=>b.addEventListener('click',()=>{const[p,r,u,n]=b.dataset.v.split(',');$('p').value=Number(p).toLocaleString('ko-KR');$('r').value=r;$('u').value=u;$('n').value=n;calc()}));
-document.querySelectorAll('#sf .presets button').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.v.split(',');S.forEach((id,j)=>$(id).value=j<2?Number(v[j]).toLocaleString('ko-KR'):v[j]);scalc()}));
 restore('dc',D);restore('sv',S);
 try{const t=$(localStorage.getItem('tab'));if(tabs.includes(t))pick(t)}catch(e){}
 calc();scalc();
