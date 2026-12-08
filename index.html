@@ -34,7 +34,7 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid 
 input[aria-invalid=true]{border-color:var(--up)}
 .hint{color:var(--mute);font-size:13px;font-weight:400}
 .tx{display:flex;gap:8px}.tx input{flex:0 0 7em}
-.err{color:var(--up);font-size:14px;min-height:1.4em;margin:0}
+.err{color:var(--up);font-size:14px;margin:0}.err:empty{margin-top:-16px}
 .big{font-size:clamp(36px,6vw,64px);font-weight:700;line-height:1.05;letter-spacing:-.03em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .kr{color:var(--mute);margin:4px 0 18px}
 .stats{display:flex;flex-wrap:wrap;gap:8px 28px;margin-bottom:8px}
@@ -96,8 +96,8 @@ th:first-child,td:first-child{text-align:left}
   <p class="sub">예금은 처음 넣는 돈만, 적금은 월 납입액만 넣으세요. 둘 다 넣으면 함께 계산합니다.</p>
   <div class="grid">
     <form id="sf" novalidate>
-      <label>처음 넣는 돈 (원) <span class="hint">예금</span><input id="sp" class="money" inputmode="numeric" value="0" autocomplete="off"></label>
-      <label>월 납입액 (원) <span class="hint">적금, 매달 초 납입</span><input id="sa" class="money" inputmode="numeric" value="1,000,000" autocomplete="off"></label>
+      <label><span>처음 넣는 돈 (원) <span class="hint">예금</span></span><input id="sp" class="money" inputmode="numeric" value="0" autocomplete="off"></label>
+      <label><span>월 납입액 (원) <span class="hint">적금, 매달 초 납입</span></span><input id="sa" class="money" inputmode="numeric" value="1,000,000" autocomplete="off"></label>
       <label>연이율 (%)<input id="sr" type="number" min="0" step="any" value="5"></label>
       <label>기간 (개월)<input id="sm" type="number" min="1" max="600" step="1" value="12"></label>
       <label>이자 방식<select id="sk"><option value="s">단리</option><option value="c">월복리</option></select></label>
@@ -181,8 +181,8 @@ function calc(){
   $('dtaxL').textContent=`세금 (${taxName('dt','dtx')})`;$('dtax').textContent=tax?'−'+won(tax):'0 원';
   $('gain').textContent=(end-p>=0?'+':'−')+won(Math.abs(end-p));$('gain').className=cls;
   $('tot').textContent=p?pct(net/p-1):'–';$('tot').className=cls;$('eq').className=Math.pow(1+r,365)>=1?'up':'down';
-  if(u==='d'){$('eqL').textContent='연 환산 (365일 복리)';$('eq').textContent=pct(Math.pow(1+r,365)-1)}
-  else{$('eqL').textContent='실효 연수익률';$('eq').textContent=pct(Math.pow(1+r,365)-1)}
+  if(u==='d'){$('eqL').textContent='연 환산 (세전, 365일 복리)';$('eq').textContent=pct(Math.pow(1+r,365)-1)}
+  else{$('eqL').textContent='실효 연수익률 (세전)';$('eq').textContent=pct(Math.pow(1+r,365)-1)}
   $('note').textContent=u==='d'?`하루 ${pc}%씩 ${n.toLocaleString('ko-KR')}일 동안 매일 복리. 세금은 끝에 수익 전체에 한 번 매겼고, 수수료는 빼지 않았습니다.`:`연 ${pc}%를 365로 나눈 하루 ${(r*100).toFixed(5)}%를 ${n.toLocaleString('ko-KR')}일 동안 매일 복리. 세금은 끝에 수익 전체에 한 번 매겼습니다. 이자를 받을 때마다 세금을 떼는 통장은 이보다 조금 적습니다.`;
   // shortcut: 100행 넘으면 표는 등간격 표본만 보여 줌, 전체 내보내기가 필요해지면 복사 버튼 추가
   const step=Math.ceil(n/100),rows=[];
@@ -190,7 +190,7 @@ function calc(){
   $('tb').innerHTML=rows.join('');
   const cs=Math.max(1,Math.ceil(n/600)),pts=[];
   for(let k=0;k<n+cs;k+=cs){const d=Math.min(k,n);pts.push([d,fv(p,r,d)]);if(d===n)break}
-  $('s').cur={pts,cls,unit:'일'};draw($('s'));
+  $('s').cur={pts,cls,unit:'일',net};draw($('s'));
 }
 
 function scalc(){
@@ -216,20 +216,24 @@ function scalc(){
   const rows=[],pts=[[0,P]];
   for(let k=1;k<=m;k++){const b=sav(P,A,R,k,comp);pts.push([k,b.principal+b.interest]);rows.push(`<tr><td>${k}개월</td><td>${won(b.principal)}</td><td class="up">+${won(b.interest)}</td><td>${won(b.principal+b.interest)}</td></tr>`)}
   $('stb').innerHTML=rows.join('');
-  $('ss').cur={pts,cls:'up',unit:'개월'};draw($('ss'));
+  $('ss').cur={pts,cls:'up',unit:'개월',net:end};draw($('ss'));
 }
 
 function draw(s){
   if(!s.cur||!s.clientWidth)return;
-  const W=s.clientWidth,H=s.clientHeight,{pts,cls,unit}=s.cur,n=pts.at(-1)[0],narrow=W<520;
-  const L=narrow?44:52,R=12,T=14,B=28;
+  const W=s.clientWidth,H=s.clientHeight,{pts,cls,unit,net}=s.cur,n=pts.at(-1)[0],narrow=W<520;
   const ys=pts.map(q=>q[1]),lo=Math.min(...ys),hi=Math.max(...ys),span=hi-lo||1;
+  const ticks=[0,1,2,3].map(i=>lo+span*i/3);
+  // 눈금 글자 폭 어림(12px 글자 약 8px), 잘리지 않게 왼쪽 여백을 늘림
+  const L=Math.max(narrow?44:52,12+8*Math.max(...ticks.map(v=>short(v).length))),last=pts.at(-1)[1],both=net<last,R=both?16+8*(3+short(last).length):12,T=14,B=28;
   const x=d=>L+(W-L-R)*d/n,y=v=>T+(H-T-B)*(1-(v-lo)/span);
   const line=pts.map((q,i)=>(i?'L':'M')+x(q[0]).toFixed(1)+','+y(q[1]).toFixed(1)).join('');
   const col=`var(--${cls})`;let grid='';
-  for(let i=0;i<=3;i++){const v=lo+span*i/3,yy=y(v);grid+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="var(--line)"/>`+`<text x="${L-8}" y="${yy+4}" text-anchor="end">${short(v)}</text>`}
-  const [ex,ey]=[x(n),y(pts.at(-1)[1])];
-  s.innerHTML=grid+`<path d="${line}L${x(n)},${H-B}L${L},${H-B}Z" fill="${col}" opacity=".1"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${ex}" cy="${ey}" r="5" fill="${col}"/><text x="${L}" y="${H-8}">0${unit}</text><text x="${W-R}" y="${H-8}" text-anchor="end">${n.toLocaleString('ko-KR')}${unit}</text>`;
+  for(const v of ticks){const yy=y(v);grid+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="var(--line)"/>`+`<text x="${L-8}" y="${yy+4}" text-anchor="end">${short(v)}</text>`}
+  const [ex,ey]=[x(n),y(last)],ny=y(net);
+  // 차트는 세전, 큰 숫자는 세후라 끝점 오른쪽 여백에 둘 다 표시
+  const tag=both?`<circle cx="${ex}" cy="${ny}" r="4.5" fill="var(--bg)" stroke="${col}" stroke-width="2"/><text x="${ex+10}" y="${ey+4}">세전 ${short(last)}</text><text x="${ex+10}" y="${Math.max(ny+4,ey+20)}">세후 ${short(net)}</text>`:'';
+  s.innerHTML=grid+`<path d="${line}L${x(n)},${H-B}L${L},${H-B}Z" fill="${col}" opacity=".1"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${ex}" cy="${ey}" r="5" fill="${col}"/>${tag}<text x="${L}" y="${H-8}">0${unit}</text><text x="${W-R}" y="${H-8}" text-anchor="end">${n.toLocaleString('ko-KR')}${unit}</text>`;
 }
 const ro=new ResizeObserver(es=>es.forEach(e=>draw(e.target)));ro.observe($('s'));ro.observe($('ss'));
 
